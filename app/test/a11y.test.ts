@@ -293,6 +293,38 @@ describe('keyboard only', { timeout: 30 * 60_000 }, () => {
     await page.context().close();
   });
 
+  test('focus moves on when the map opens by itself under a marker or a report button', async () => {
+    // The map opens a field the first time it scrolls into view. Hold that back until a control that the
+    // opening removes has focus, so the order does not depend on machine speed.
+    const page = await open(undefined, async (context) => {
+      await context.addInitScript(() => {
+        const held: (() => void)[] = [];
+        Object.assign(window, { heldMapEntry: held });
+        const Native = window.IntersectionObserver;
+        window.IntersectionObserver = class extends Native {
+          constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+            super((entries, observer) => {
+              if (entries.some((entry) => entry.target.id === 'mapapp' && entry.isIntersecting)) held.push(() => callback(entries, observer));
+              else callback(entries, observer);
+            }, options);
+          }
+        };
+      });
+    });
+    for (const [control, next] of [['#fieldMap .mk', '#gF path'], ['#fcard .pickbtn', '#fcard']]) {
+      await page.goto(server.origin + '/?dataset=snapshot', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#fcard .pickbtn');
+      await page.focus(control);
+      await page.waitForFunction(() => (window as unknown as { heldMapEntry: unknown[] }).heldMapEntry.length > 0);
+      assert.equal(await page.evaluate((selector) => document.activeElement?.matches(selector), control), true, `${control} has focus before the map opens`);
+      await page.evaluate(() => (window as unknown as { heldMapEntry: (() => void)[] }).heldMapEntry.splice(0).forEach((run) => run()));
+      await page.waitForSelector('#fcard .chips');
+      assert.equal(await page.evaluate((selector) => document.activeElement?.matches(selector), next), true, `focus moves from ${control} to ${next}`);
+      assertStop(await describeFocus(page), next);
+    }
+    await page.context().close();
+  });
+
   test('operate the map, field selection, playback and tabs with the keyboard alone', async () => {
     const page = await open();
     const focusOn = async (selector: string) => {
