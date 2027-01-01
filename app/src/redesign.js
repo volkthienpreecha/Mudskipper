@@ -706,6 +706,10 @@ async function goTile(t, fromSelection = false) {
   selected = null;
   fieldVersion++;
   view = "fields";
+  // The map can open by itself while a marker or a report button has focus. Both go away below, so
+  // remember where focus was and move it on instead of dropping it (WCAG 2.4.3).
+  const onMarker = $("gM").contains(document.activeElement),
+    onReport = card.contains(document.activeElement);
   setFieldsMode(true);
   document
     .querySelectorAll(".segbtn")
@@ -715,8 +719,10 @@ async function goTile(t, fromSelection = false) {
       b.setAttribute("aria-pressed", String(active));
     });
   fieldsCard();
+  if (onReport) card.focus({ preventScroll: true });
   $("gF").setAttribute("aria-hidden", "false");
   drawFields();
+  if (onMarker) focusField();
   if (!fromSelection)
     announceMap(`${NICE[t]}: ${DATA.tiles[t].fields.length} fields on the map`);
   const m = SAT[t + "_district"].b;
