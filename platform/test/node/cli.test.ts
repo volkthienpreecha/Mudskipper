@@ -9,7 +9,9 @@ import { PLATFORM_ROOT, REPO_ROOT } from "../../scripts/lib/run.ts";
 
 const root = mkdtempSync(join(tmpdir(), "mudskipper cli "));
 const platform = join(root, "platform");
+const linked = join(root, "linked checkout");
 mkdirSync(platform);
+symlinkSync(platform, linked, process.platform === "win32" ? "junction" : "dir");
 for (const folder of ["scripts", "src", "placeholder"]) cpSync(join(PLATFORM_ROOT, folder), join(platform, folder), { recursive: true });
 cpSync(join(REPO_ROOT, "contracts", "fixtures"), join(root, "contracts", "fixtures"), { recursive: true });
 cpSync(join(REPO_ROOT, "contracts", "schemas"), join(root, "contracts", "schemas"), { recursive: true });
@@ -21,13 +23,20 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function cli(script: string, args: string[]) {
-  return spawnSync(process.execPath, [join(platform, "scripts", script), ...args], { cwd: platform, encoding: "utf8" });
+function cli(script: string, args: string[], from = platform) {
+  return spawnSync(process.execPath, [join(from, "scripts", script), ...args], { cwd: platform, encoding: "utf8" });
 }
 
 describe("platform CLI entrypoints in a checkout path with spaces", () => {
   it.each(["build-bundle.ts", "build-site.ts", "load-d1.ts", "smoke.ts", "publish.ts", "perf.ts"])("%s executes --help without a data or Cloudflare action", (script) => {
     const result = cli(script, ["--help"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(`usage: node scripts/${script}`);
+  });
+
+  // Node resolves symlinks in import.meta.url but not in argv, so comparing the two made every script exit 0 without running.
+  it.each(["build-bundle.ts", "build-site.ts", "load-d1.ts", "smoke.ts", "publish.ts", "perf.ts"])("%s runs from a symlinked checkout", (script) => {
+    const result = cli(script, ["--help"], linked);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain(`usage: node scripts/${script}`);
   });

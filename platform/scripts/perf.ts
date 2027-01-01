@@ -33,7 +33,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { pathToFileURL } from "node:url";
 import { mulberry32 } from "@mudskipper/core";
 import { ACCOUNT_ID, PROJECT, PRODUCTION_URL } from "./lib/wrangler.ts";
 import { REPO_ROOT } from "./lib/run.ts";
@@ -586,7 +585,7 @@ async function main() {
   process.exit(failed.length ? 1 : 0);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
   main().catch((e: Error) => {
     console.error(`perf: ${e.stack ?? e.message}`);
     process.exit(1);

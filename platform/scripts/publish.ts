@@ -46,7 +46,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { pathToFileURL } from "node:url";
 import { buildApp, buildSite, countFiles, finishSite, installApp, MAX_FILES } from "./build-site.ts";
 import { carryRun, liveRunOf } from "./lib/carry.ts";
 import { loadD1 } from "./load-d1.ts";
@@ -303,7 +302,7 @@ async function main() {
   console.log(values["dry-run"] ? "dry run: nothing changed" : `published: ${production ? PRODUCTION_URL : stageUrl}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (import.meta.main) {
   main().catch((e: Error) => {
     console.error(`publish: ${e.message}`);
     process.exit(1);
